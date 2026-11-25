@@ -1,102 +1,76 @@
+/* eslint react/prop-types: off -- React 19 no longer supports runtime propTypes. */
+/* eslint react-refresh/only-export-components: off -- Auth context exports its provider and hook. */
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api } from '../utils/api'
+import {
+  acceptApiSession,
+  api,
+  clearApiSession,
+  getLoginCompany,
+  restoreApiSession
+} from '../utils/api'
 
 const AuthContext = createContext(null)
 
 export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
-
   const [authLoading, setAuthLoading] = useState(true)
   const [user, setUser] = useState(null)
 
   useEffect(() => {
-    getUser()
+    let active = true
+    restoreApiSession()
+      .then((session) => {
+        if (!active) return
+        const raw = localStorage.getItem('user')
+        setUser(
+          session?.user || (!raw || raw === 'undefined' || raw === 'null' ? null : JSON.parse(raw))
+        )
+      })
+      .catch(() => {
+        if (active) setUser(null)
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
-  const getUser = async () => {
-    try {
-      if (window.api) {
-        const session = await window.api.getSession()
-        if (session?.user) {
-          setUser(session.user)
-          setAuthLoading(false)
-          return
-        }
-      }
-
-      const raw = localStorage.getItem('user')
-      if (!raw || raw === 'undefined' || raw === 'null') {
-        setUser(null)
-      } else {
-        setUser(JSON.parse(raw))
-      }
-    } catch (e) {
-      setUser(null)
-    } finally {
-      setAuthLoading(false)
-    }
-  }
   const login = async (userData) => {
     setLoading(true)
     setMessage('')
-
     try {
+      const company = getLoginCompany()
       const response = await api.post('auth/login', userData)
-
       const { token, user } = response.data
-
       const authData = {
         roles: (user.roles ?? []).map((role) => role.name),
         permissions: (user.permissions ?? []).map((permission) => permission.name)
       }
-
-      localStorage.setItem('authToken', token)
-      localStorage.setItem('user', JSON.stringify(user))
-      localStorage.setItem('roles', JSON.stringify(authData))
-
-      await getUser()
-
-      if (window.api) {
-        await window.api.login({
-          token,
-          user,
-          roles: authData
-        })
-      }
-
-      return {
-        success: true,
-        user,
-        roles: authData
-      }
+      // Accept the new response directly. Re-reading the old Electron session
+      // here would restore the previous company's user before native login updates it.
+      const session = acceptApiSession({ token, user, company, roles: authData })
+      setUser(session.user)
+      if (window.api) await window.api.login(session)
+      return { success: true, user: session.user, roles: authData }
     } catch (error) {
-      console.error(error)
-
       const msg =
         error?.response?.data?.message ||
+        (error?.code === 'MISSING_COMPANY' ? error.message : null) ||
         'Impossible de se connecter au serveur. Veuillez vérifier votre connexion Internet.'
-
       setMessage(msg)
-
-      return {
-        success: false,
-        message: msg
-      }
+      return { success: false, message: msg }
     } finally {
       setLoading(false)
     }
   }
 
   const logout = async () => {
-    localStorage.removeItem('authToken')
-    localStorage.removeItem('user')
-    localStorage.removeItem('roles')
-    getUser()
-
-    if (window.api) {
-      await window.api.logout()
-    }
+    clearApiSession()
+    setUser(null)
+    if (window.api) await window.api.logout()
   }
 
   const roles = (role) => {

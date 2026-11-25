@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
 import { Select, Input, Button, message } from 'antd'
 import { LoadingOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
+import ProductImageSettings from './ProductImageSettings'
 
 const STORAGE_KEY = 'connection_url'
 
 const connections = [
-  { label: 'Local', value: 'http://192.168.1.19' },
+  { label: 'Local', value: 'http://labotest' },
   { label: 'Online', value: 'https://comlink.intercocina.online' },
   { label: 'Développement', value: 'https://localhost:7244' },
   { label: 'Personnalisée', value: 'custom' }
@@ -194,6 +195,7 @@ export default function Connection() {
           </Button>
         </div>
       )}
+      <ProductImageSettings />
     </div>
   )
 }

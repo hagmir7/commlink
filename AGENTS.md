@@ -69,9 +69,13 @@ when the task explicitly calls for publishing a release.
 - Use the shared `api` instance from `ui/utils/api.jsx` for business requests.
   It reads the API base URL from local storage key `connection_url`, defaulting to
   `https://localhost:7244`. The base URL is captured when the module loads.
-- Its request interceptor reads `authToken` and `company` from local storage and
-  sets bearer authorization and `X-Company`. The default company is `intercocina`.
-  Preserve company scoping when adding or changing requests.
+- Its request interceptor waits for Electron session restoration before business
+  requests, then sends bearer authorization and the authenticated user's company
+  in `X-Company`. Login uses the explicit company picker instead. Missing company
+  context is rejected; never silently fall back to `intercocina` or another tenant.
+  `ui/utils/companySession.js` handles native `token`/`access_token` restoration,
+  company binding and late-session races. Run
+  `node --test tests/companySession.test.cjs tests/solvabilite.test.cjs` after changes.
 - Inspect existing callers before changing endpoint paths, payload shapes, field
   casing, or success/error handling. Some components normalize backend response
   variants; preserve that compatibility unless the contract changes explicitly.
@@ -88,7 +92,10 @@ when the task explicitly calls for publishing a release.
   `getProductImages` method. Set `PRODUCT_IMAGES_API_KEY` in the application
   environment, or use the ignored root `product-images.local.json` file with an
   `apiKey` property for local development. The local file is excluded from
-  installers. Never put this key in renderer code or the shared Sage API client.
+  installers. Installed apps can configure the key in Connection → Images articles;
+  Electron encrypts it with `safeStorage` in the user's application-data directory.
+  Read it at request time so changes work without restarting. Never put this key
+  in renderer code or the shared Sage API client.
   Run `node --test tests/productImages.test.cjs` for image request regression checks.
 
 ## Business and UI conventions
@@ -134,7 +141,17 @@ when the task explicitly calls for publishing a release.
   response. Keep explicit `false`, `0`, and empty strings; clearing a closing period
   sends `1753-01-01` for both dates. Run
   `node --test tests/clientParametres.test.cjs` for the PATCH and options contracts.
+- Solvability is display-only. Load SQL options and Sage figures independently,
+  keep missing amounts distinct from zero, and format the API calendar dates
+  without timezone shifts. Use the shared company reader and cancel stale work
+  on client/company/visibility changes. Actualiser sends refresh=true. Run
+  `node --test tests/solvabilite.test.cjs` for request and formatting regressions.
 - Exercise affected UI workflows when an Electron session and API are available.
+  Document history uses `ui/components/DocumentHistory.jsx` in a DesktopWindow:
+  stage-based graph columns, directed merge links, and read-only detail windows
+  via validated `detailUrl` values. Preserve individual trace rows and null amounts;
+  cancel requests on document, company, and visibility changes. Run
+  `node --test tests/documentHistory.test.cjs` for these contracts.
   Native printing, WhatsApp, authentication, and business operations require
   their actual services or environment; a successful build does not verify them.
 - Documentation-only edits need formatting and content checks, not an app build.

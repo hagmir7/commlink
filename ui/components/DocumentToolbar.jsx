@@ -26,10 +26,12 @@ import { api, BASE_URL } from '../utils/api'
 import { DOCUMENT_TYPES } from '../constants/documentTypes'
 
 import DocumentInfoModal from './DocumentInfoModal'
+import DocumentHistory from './DocumentHistory'
 
 const menuItems = [
   { key: 'info-libre', label: 'Info libre' },
-  { key: 'solvabilite', label: 'Solvabilité' }
+  { key: 'solvabilite', label: 'Solvabilité' },
+  { key: 'historique', label: 'Historique' }
 ]
 
 const printMenuItems = [
@@ -150,6 +152,7 @@ export default function DocumentToolbar({
   const [infoOpen, setInfoOpen] = useState(false)
   const [solvOpen, setSolvOpen] = useState(false)
   const [documentInfoModalOpen, setDocumentInfoModalOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   const pdfUrl = `${BASE_URL}/documents/${documentType}/${document?.piece}/pdf`
 
@@ -158,6 +161,7 @@ export default function DocumentToolbar({
   const handleMenuClick = ({ key }) => {
     if (key === 'info-libre') setInfoOpen(true)
     if (key === 'solvabilite') setSolvOpen(true)
+    if (key === 'historique') setHistoryOpen(true)
   }
 
   const handlePrintMenuClick = async ({ key }) => {
@@ -264,6 +268,12 @@ export default function DocumentToolbar({
         />
       </DesktopWindow>
 
+      <DocumentHistory
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        documentType={documentType}
+        piece={document?.piece}
+      />
       <DocumentInfoList
         open={infoOpen}
         onClose={() => setInfoOpen(false)}
@@ -284,7 +294,6 @@ export default function DocumentToolbar({
         documentType={documentType}
         piece={document?.piece}
         onSaved={() => {
-          // Only refresh: saving info must not change the status to "Envoyé"
           onRefresh?.()
         }}
       />

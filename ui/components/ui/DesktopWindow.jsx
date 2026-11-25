@@ -24,6 +24,7 @@ export default function DesktopWindow({
   title,
   children,
   width = 600,
+  zIndex,
   canClose = true
 }) {
   const [minimized, setMinimized] = useState(false)
@@ -58,6 +59,7 @@ export default function DesktopWindow({
 
   return (
     <Modal
+      zIndex={zIndex}
       open={open}
       onCancel={handleClose}
       keyboard={canClose} // disables closing with Esc when canClose is false

@@ -1,9 +1,18 @@
 const path = require('node:path')
 const fs = require('node:fs')
-const { app } = require('electron')
+const { app, safeStorage } = require('electron')
+
+const imageKeyFile = () => path.join(app.getPath('userData'), 'product-images-key.bin')
 
 function getProductImagesApiKey() {
   if (process.env.PRODUCT_IMAGES_API_KEY) return process.env.PRODUCT_IMAGES_API_KEY
+  try {
+    if (safeStorage.isEncryptionAvailable() && fs.existsSync(imageKeyFile())) {
+      return safeStorage.decryptString(fs.readFileSync(imageKeyFile()))
+    }
+  } catch {
+    // A key encrypted by another OS account must be configured again.
+  }
   const configFile = path.join(app.getAppPath(), 'product-images.local.json')
   if (!fs.existsSync(configFile)) return ''
   try {
@@ -13,8 +22,20 @@ function getProductImagesApiKey() {
   }
 }
 
+function saveProductImagesApiKey(key) {
+  if (typeof key !== 'string' || !key.trim() || key.length > 4096) {
+    throw new Error('Clé API images invalide.')
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error('Le stockage sécurisé est indisponible sur cet ordinateur.')
+  }
+  fs.mkdirSync(app.getPath('userData'), { recursive: true })
+  fs.writeFileSync(imageKeyFile(), safeStorage.encryptString(key.trim()), { mode: 0o600 })
+}
+
 module.exports = {
-  PRODUCT_IMAGES_API_KEY: getProductImagesApiKey(),
+  getProductImagesApiKey,
+  saveProductImagesApiKey,
   // Must match the appId used by electron-builder.
   APP_ID: 'com.comlink.app',
   APP_NAME: 'Comlink',

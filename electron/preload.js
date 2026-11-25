@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('updater:state', listener)
   },
   getProductImages: (reference) => ipcRenderer.invoke('products:get-images', reference),
+  getProductImageKeyStatus: () => ipcRenderer.invoke('products:image-key-status'),
+  saveProductImageKey: (key) => ipcRenderer.invoke('products:save-image-key', key),
 
   // Auth / session
   login: (data) => ipcRenderer.invoke('login', data),

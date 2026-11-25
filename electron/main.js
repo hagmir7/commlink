@@ -6,7 +6,13 @@ const { default: createLoginWindow } = require('./windows/loginWindow')
 const { createShowWindow, setMainWindow, handleWindowControl } = require('./windows/showWindow.js')
 const { saveSession, loadSession, clearSession } = require('./session')
 
-const { APP_ID, APP_NAME, TRAY_ICON_PATH, PRODUCT_IMAGES_API_KEY } = require('./config')
+const {
+  APP_ID,
+  APP_NAME,
+  TRAY_ICON_PATH,
+  getProductImagesApiKey,
+  saveProductImagesApiKey
+} = require('./config')
 const { validatePdfUrl, downloadPdf, removePdf } = require('./services/pdf')
 const { assertKnownPrinter, printPdf } = require('./services/print')
 const whatsapp = require('./services/whatsapp')
@@ -169,16 +175,23 @@ function handleLoginSuccess(data) {
 
 ipcMain.handle('app:get-version', () => app.getVersion())
 
+ipcMain.handle('products:image-key-status', () => ({ configured: !!getProductImagesApiKey() }))
+ipcMain.handle('products:save-image-key', (_event, key) => {
+  saveProductImagesApiKey(key)
+  return { configured: true }
+})
+
 ipcMain.handle('products:get-images', async (_event, reference) => {
   if (typeof reference !== 'string' || !reference.trim() || reference.length > 200) {
     throw new Error('Référence article invalide.')
   }
-  if (!PRODUCT_IMAGES_API_KEY) throw new Error('Clé API images non configurée.')
+  const imageApiKey = getProductImagesApiKey()
+  if (!imageApiKey) throw new Error('Clé API images non configurée.')
   // Fixed origin and a separate service key; never forward Sage credentials.
   const response = await fetch(
     `https://app.intercocina.com/api/products/images/${encodeURIComponent(reference.trim())}`,
     {
-      headers: { Accept: 'application/json', 'X-API-Key': PRODUCT_IMAGES_API_KEY },
+      headers: { Accept: 'application/json', 'X-API-Key': imageApiKey },
       signal: AbortSignal.timeout(10000)
     }
   )

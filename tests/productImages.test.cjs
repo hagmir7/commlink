@@ -4,6 +4,44 @@ const path = require('node:path')
 const { test } = require('node:test')
 const vm = require('node:vm')
 
+test('packaged image key persists encrypted in user data and is read without restarting', () => {
+  const files = new Map()
+  const configModule = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../electron/config.js'), 'utf8'), {
+    module: configModule,
+    __dirname: '/app/electron',
+    process: { env: {} },
+    require: (name) => {
+      if (name === 'node:path') return path
+      if (name === 'node:fs')
+        return {
+          existsSync: (file) => files.has(file),
+          readFileSync: (file) => files.get(file),
+          mkdirSync: () => {},
+          writeFileSync: (file, value) => files.set(file, value)
+        }
+      return {
+        app: { getAppPath: () => '/installed/app.asar', getPath: () => '/user/Comlink' },
+        safeStorage: {
+          isEncryptionAvailable: () => true,
+          encryptString: (value) => Buffer.from(value).reverse(),
+          decryptString: (value) => Buffer.from(value).reverse().toString()
+        }
+      }
+    }
+  })
+  const config = configModule.exports
+  assert.equal(config.getProductImagesApiKey(), '')
+  config.saveProductImagesApiKey('test-image-key')
+  assert.equal(config.getProductImagesApiKey(), 'test-image-key')
+  assert.equal(files.size, 1)
+  assert.match([...files.keys()][0], /product-images-key\.bin$/)
+  assert.notEqual([...files.values()][0].toString(), 'test-image-key')
+  config.saveProductImagesApiKey('replacement-key')
+  assert.equal(config.getProductImagesApiKey(), 'replacement-key')
+  assert.throws(() => config.saveProductImagesApiKey(''))
+})
+
 test('image requests encode references, omit credentials, share requests and retry failures', async (t) => {
   const source = fs.readFileSync(path.join(__dirname, '../ui/api/productImages.js'), 'utf8')
   const { getProductImages } = await import(
@@ -91,7 +129,7 @@ test('native image handler sends its service key only to the fixed image endpoin
         handler = callback
       }
     },
-    PRODUCT_IMAGES_API_KEY: 'test-service-key',
+    getProductImagesApiKey: () => 'test-service-key',
     AbortSignal,
     fetch: async (url, options) => {
       calls.push({ url, options })
