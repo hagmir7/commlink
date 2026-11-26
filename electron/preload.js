@@ -3,6 +3,11 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('api', {
   // App
   getVersion: () => ipcRenderer.invoke('app:get-version'),
+  onNavigate: (callback) => {
+    const listener = (_event, route) => callback(route)
+    ipcRenderer.on('app:navigate', listener)
+    return () => ipcRenderer.removeListener('app:navigate', listener)
+  },
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
   onUpdateState: (callback) => {
     const listener = (_event, state) => callback(state)

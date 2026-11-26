@@ -23,10 +23,12 @@ import DocumentInfoList from './DocumentInfoList'
 import SolvabiliteCient from './SolvabiliteCient'
 import WhatsappSendDocument from './WhatsappSendDocument'
 import { api, BASE_URL } from '../utils/api'
-import { DOCUMENT_TYPES } from '../constants/documentTypes'
+import { ALL_DOCUMENT_TYPES as DOCUMENT_TYPES } from '../constants/documentTypes'
 
 import DocumentInfoModal from './DocumentInfoModal'
 import DocumentHistory from './DocumentHistory'
+import { documentEditorProfile } from '../utils/documentEditor'
+import { getAllowedTargets } from '../constants/transform'
 
 const menuItems = [
   { key: 'info-libre', label: 'Info libre' },
@@ -153,12 +155,18 @@ export default function DocumentToolbar({
   const [solvOpen, setSolvOpen] = useState(false)
   const [documentInfoModalOpen, setDocumentInfoModalOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const isPurchase = !!documentEditorProfile(documentType)?.isPurchase
+  const canTransform = getAllowedTargets(documentType).length > 0
+  const availableMenuItems = menuItems.filter(
+    (item) => !isPurchase || !['solvabilite', 'historique'].includes(item.key)
+  )
 
   const pdfUrl = `${BASE_URL}/documents/${documentType}/${document?.piece}/pdf`
 
   const documentTypeLabel = DOCUMENT_TYPES.find((t) => t.type === documentType)?.label || 'Document'
 
   const handleMenuClick = ({ key }) => {
+    if (isPurchase && ['solvabilite', 'historique'].includes(key)) return
     if (key === 'info-libre') setInfoOpen(true)
     if (key === 'solvabilite') setSolvOpen(true)
     if (key === 'historique') setHistoryOpen(true)
@@ -212,7 +220,10 @@ export default function DocumentToolbar({
   return (
     <>
       <div className="shrink-0 flex items-stretch bg-white border-b border-gray-300">
-        <Dropdown menu={{ items: menuItems, onClick: handleMenuClick }} trigger={['click']}>
+        <Dropdown
+          menu={{ items: availableMenuItems, onClick: handleMenuClick }}
+          trigger={['click']}
+        >
           <ToolbarButton disabled={!document} label="Fonctions" icon={<SettingOutlined />} />
         </Dropdown>
 
@@ -228,6 +239,7 @@ export default function DocumentToolbar({
         <ToolbarButton
           icon={<CaretDownOutlined />}
           label="Pied"
+          disabled={!document || isPurchase}
           onClick={() => handleopnePied(document?.piece)}
         />
 
@@ -246,7 +258,7 @@ export default function DocumentToolbar({
           icon={<SwapOutlined />}
           label="Transformer"
           onClick={() => setTransferOpen(true)}
-          disabled={!document}
+          disabled={!document || !canTransform}
         />
 
         <ToolbarButton icon={<LockOutlined />} label="Valider" disabled />

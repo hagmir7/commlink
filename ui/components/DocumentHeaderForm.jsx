@@ -4,7 +4,7 @@ import { api } from '../utils/api'
 import { getAvailableStatuts, getStatut } from '../utils/helpers'
 import {
   DEFAULT_STATUT,
-  DOCUMENT_TYPES,
+  ALL_DOCUMENT_TYPES as DOCUMENT_TYPES,
   FIELD_LABELS,
   REQUIRED_FIELDS
 } from '../constants/documentTypes'
@@ -12,6 +12,9 @@ import { TODAY, toDayjsOrNull } from '../utils/dateUtils'
 import ClientColumn from './ClientColumn'
 import DateColumn from './DateColumn'
 import DocumentColumn from './DocumentColumn'
+import { getStatuts } from '../api/transformApi'
+import { purchaseStatusValue } from '../utils/documentEditor'
+import { getPurchaseStatusOptions } from '../constants/purchaseStatuses'
 
 const DATE_LIVRAISON_RESTRICTED_TYPES = [0, 1, 2]
 const DEFAULT_SOUCHE = 'Souche A'
@@ -20,7 +23,11 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
   { onValidate, piece, document: doc, documentType, onDataChange },
   ref
 ) {
+  const initialStatusType = DOCUMENT_TYPES.find((item) => item.type === documentType)?.value
   const [clientOptions, setClientOptions] = useState([])
+  const [purchaseStatuses, setPurchaseStatuses] = useState(() =>
+    getPurchaseStatusOptions(initialStatusType)
+  )
   const [expeditionOptions, setExpeditionOptions] = useState([])
 
   const [optionsLoading, setOptionsLoading] = useState({
@@ -35,7 +42,9 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
   const [date, setDate] = useState(TODAY)
   const [dateLivraisonStatut, setDateLivraisonStatut] = useState('Prévue')
   const [dateLivraison, setDateLivraison] = useState(null)
-  const [statutValue, setStatutValue] = useState(DEFAULT_STATUT.value)
+  const [statutValue, setStatutValue] = useState(
+    () => getPurchaseStatusOptions(initialStatusType)[0]?.value ?? DEFAULT_STATUT.value
+  )
 
   const [representant, setRepresentant] = useState(null)
   const [nExpedition, setNExpedition] = useState(undefined)
@@ -66,16 +75,52 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
 
   // Auto-submit only when editing an existing document (not on create).
   const canAutoSubmit = Boolean(piece || doc?.piece)
+  const documentDomain = DOCUMENT_TYPES.find((item) => item.type === documentType)?.domain ?? 0
+  const isPurchase = documentDomain === 1
+
+  useEffect(() => {
+    if (!isPurchase) return
+    let cancelled = false
+    const applyOptions = (options) => {
+      if (cancelled) return
+      setPurchaseStatuses(options)
+      setOptionsError((previous) => ({ ...previous, statut: null }))
+      if (!piece)
+        setStatutValue((current) =>
+          options.some((option) => String(option.value) === String(current))
+            ? current
+            : options[0]?.value
+        )
+    }
+    getStatuts(realDocumentType)
+      .then((options) => applyOptions(getPurchaseStatusOptions(statutDocType, options)))
+      .catch(() => {
+        const fallback = getPurchaseStatusOptions(statutDocType)
+        if (fallback.length) {
+          applyOptions(fallback)
+          return
+        }
+        if (!cancelled)
+          setOptionsError((previous) => ({
+            ...previous,
+            statut: 'Impossible de charger les statuts d’achat.'
+          }))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isPurchase, realDocumentType, statutDocType, piece])
 
   // ---------------------------------------------------------
   // Load async options
   // ---------------------------------------------------------
 
   useEffect(() => {
+    let cancelled = false
     const loaders = [
       [
         'client',
-        '/clients/short?type=0',
+        `/clients/short?type=${documentDomain}`,
         (c) => ({ value: c.code, label: `${c.code} ${c.intitule}` }),
         setClientOptions
       ],
@@ -85,18 +130,23 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
     loaders.forEach(async ([key, path, mapFn, setter]) => {
       try {
         const { data } = await api.get(path)
+        if (cancelled) return
         setter(data.map(mapFn))
       } catch (error) {
+        if (cancelled) return
         console.error(`API Error (${path}):`, error)
         setOptionsError((prev) => ({
           ...prev,
           [key]: 'Impossible de charger les options'
         }))
       } finally {
-        setOptionsLoading((prev) => ({ ...prev, [key]: false }))
+        if (!cancelled) setOptionsLoading((prev) => ({ ...prev, [key]: false }))
       }
     })
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [documentDomain])
 
   // ---------------------------------------------------------
   // Load collaborateurs
@@ -131,7 +181,9 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
     setExpedition(doc.expedition || 'EX-WORK')
     setDate(toDayjsOrNull(doc.date) ?? TODAY)
     setDateLivraison(toDayjsOrNull(doc.dateLivraison))
-    setStatutValue(doc.statut ?? DEFAULT_STATUT.value)
+    setStatutValue(
+      doc.statut ?? getAvailableStatuts(statutDocType)[0]?.value ?? DEFAULT_STATUT.value
+    )
     setRepresentant(doc.collaborateur ?? null)
     setNExpedition(doc.nExpedition)
     setNDocumentSouche(doc.souche ?? DEFAULT_SOUCHE)
@@ -139,7 +191,7 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
     setReference(doc.ref ?? '')
     setType(doc.type ?? null)
     setPort(doc.port ?? '')
-  }, [piece, doc])
+  }, [piece, doc, statutDocType])
 
   // ---------------------------------------------------------
   // Next piece number (create mode only)
@@ -151,9 +203,9 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
 
     const getNextPiece = async () => {
       try {
-        const response = await api.get(
-          `documents/${documentType}/next-piece?souche=${nDocumentSouche ?? ''}`
-        )
+        const response = await api.get(`documents/${documentType}/next-piece`, {
+          params: { souche: nDocumentSouche ?? '' }
+        })
         setNDocumentNumero(response?.data?.piece ?? '')
       } catch (error) {
         console.error(error)
@@ -200,11 +252,13 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
     const newErrors = {}
 
     REQUIRED_FIELDS.forEach((field) => {
+      if (isPurchase && ['reference', 'type', 'dateLivraison'].includes(field)) return
       // REQUIRED_FIELDS uses `statut` but our state key is `statutValue`
       const key = field === 'statut' ? 'statutValue' : field
       const v = snap[key]
       if (v === null || v === undefined || v === '') {
-        newErrors[field] = `${FIELD_LABELS[field]} est obligatoire`
+        newErrors[field] =
+          `${field === 'client' && isPurchase ? 'Fournisseur' : FIELD_LABELS[field]} est obligatoire`
       }
     })
 
@@ -234,7 +288,15 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
 
     if (!validate(snap)) return false
 
-    const statutObj = getStatut(statutDocType, snap.statutValue) ?? DEFAULT_STATUT
+    let statusToSave
+    try {
+      statusToSave = isPurchase
+        ? purchaseStatusValue(purchaseStatuses, snap.statutValue, doc?.statut)
+        : (getStatut(statutDocType, snap.statutValue) ?? DEFAULT_STATUT).name
+    } catch (error) {
+      setErrors((previous) => ({ ...previous, statut: error.message }))
+      return false
+    }
 
     const formData = {
       documentType: realDocumentType,
@@ -248,7 +310,7 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
       dateLivraison: snap.dateLivraison?.format('YYYY-MM-DD') ?? null,
       representant: snap.representant,
       nExpedition: snap.nExpedition,
-      statut: statutObj.name,
+      statut: statusToSave,
       souche: snap.souche,
       nDocument: {
         numero: nDocumentNumero
@@ -388,7 +450,7 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
   // Available statuses
   // ---------------------------------------------------------
 
-  const statuses = getAvailableStatuts(statutDocType)
+  const statuses = isPurchase ? purchaseStatuses : getAvailableStatuts(statutDocType)
 
   useEffect(() => {
     onDataChange?.({ client, reference, statutValue, representant })
@@ -401,6 +463,7 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
       className="shrink-0 bg-[#f0f0f0] px-3 py-3 grid grid-cols-3 gap-x-6 gap-y-2 border-b border-gray-300"
     >
       <ClientColumn
+        isPurchase={isPurchase}
         client={{
           value: client,
           options: clientOptions,
@@ -413,7 +476,7 @@ const DocumentHeaderForm = forwardRef(function DocumentHeaderForm(
         statut={{
           value: statutValue,
           options: statuses,
-          error: errors.statut,
+          error: errors.statut || optionsError.statut,
           onChange: handleStatutChange
         }}
         affaire={{

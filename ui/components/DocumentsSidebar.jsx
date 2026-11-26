@@ -1,10 +1,8 @@
 import React from 'react'
 import { DOCUMENT_TYPES } from '../constants/documentTypes'
 
-export default function DocumentsSidebar({ activeType, onSelect }) {
-  const items = [
-    ...DOCUMENT_TYPES.map((d) => ({ key: d.type, label: d.label, type: d.type, value: d.value }))
-  ]
+export default function DocumentsSidebar({ activeType, onSelect, documentTypes = DOCUMENT_TYPES }) {
+  const items = [...documentTypes.map((d) => ({ ...d, key: d.type }))]
 
   return (
     <div className="w-[190px] shrink-0 border-r border-gray-300 bg-white py-1">

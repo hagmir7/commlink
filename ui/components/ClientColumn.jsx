@@ -3,11 +3,8 @@ import { Select } from 'antd'
 import { DownOutlined } from '@ant-design/icons'
 import { LabeledField, FieldError } from './FormFields'
 import { api } from '../utils/api'
+import { normalizeDocumentParty } from '../utils/documentEditor'
 
-const norm = (s = '') => {
-  const v = s.trim().toUpperCase()
-  return !v || v.startsWith('CL') ? v : `CL${v}`
-}
 const code = (o) => `${o?.value ?? ''}`.toUpperCase().trim()
 
 const focusDateLivraison = () =>
@@ -26,7 +23,8 @@ const S = ({ f, ...props }) => (
   />
 )
 
-export default function ClientColumn({ client, statut, affaire, expedition }) {
+export default function ClientColumn({ client, statut, affaire, expedition, isPurchase = false }) {
+  const norm = (value) => normalizeDocumentParty(value, isPurchase)
   const timer = useRef(null)
   const requestId = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -58,7 +56,7 @@ export default function ClientColumn({ client, statut, affaire, expedition }) {
 
   const onChange = (value, option) => {
     client.onChange?.(value, option)
-    loadExpedition(value)
+    if (!isPurchase) loadExpedition(value)
     focusDateLivraison()
   }
 
@@ -86,7 +84,7 @@ export default function ClientColumn({ client, statut, affaire, expedition }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <LabeledField label="Client">
+      <LabeledField label={isPurchase ? 'Fournisseur' : 'Client'}>
         <span className="text-[12px] text-blue-700 underline w-14 shrink-0">Numéro</span>
         <div className="flex-1 min-w-0" onKeyDownCapture={onEnter}>
           <S

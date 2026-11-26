@@ -18,6 +18,7 @@ import { findArticleByReference } from '../api/article'
 import useLineItems from '../hooks/useLineItems'
 import ArticleFilterRow from './ArticleFilterRow'
 import ArticleSearchModal from './ArticleSearchModal'
+import { getAllowedTargets } from '../constants/transform'
 import ArticleImagePreview from './ArticleImagePreview'
 import ColumnResizeHandle from './ColumnResizeHandle'
 import { api } from '../utils/api'
@@ -767,6 +768,7 @@ const DocumentLines = forwardRef(function DocumentLines(
    */
   const handleTransform = useCallback(
     async (target) => {
+      if (!getAllowedTargets(documentType).length) return
       if (checkedKeys.length === 0) return
 
       // if (!target) {
@@ -784,7 +786,7 @@ const DocumentLines = forwardRef(function DocumentLines(
       setSelectedLignes(positions)
       setTransferOpen(true)
     },
-    [checkedKeys, lineItems]
+    [checkedKeys, lineItems, documentType]
   )
 
   /** Called by TransferDocument once the lines have been transferred. */

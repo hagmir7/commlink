@@ -1,3 +1,5 @@
+import { getPurchaseStatusOptions } from '../constants/purchaseStatuses'
+
 export function uppercaseFirst(str) {
   if (!str) return ''
 
@@ -166,7 +168,7 @@ const DOCUMENT_STATUTS = {
 */
 
 export function getAvailableStatuts(documentType) {
-  return DOCUMENT_STATUTS[Number(documentType)] ?? []
+  return DOCUMENT_STATUTS[Number(documentType)] ?? getPurchaseStatusOptions(documentType)
 }
 
 /*

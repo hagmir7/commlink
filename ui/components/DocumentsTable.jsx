@@ -2,16 +2,7 @@ import { forwardRef } from 'react'
 import { Table, Tag } from 'antd'
 import dayjs from 'dayjs'
 import { STATUT_COLORS } from '../constants/documentTypes'
-import {
-  Lock,
-  Printer,
-  Settings,
-  FolderOpen,
-  Copy,
-  CopyPlus,
-  Trash2,
-  RotateCw
-} from 'lucide-react'
+import { Lock, Printer, Settings, FolderOpen, Copy, CopyPlus, Trash2, RotateCw } from 'lucide-react'
 import { getStatut } from '../utils/helpers'
 import RightClickMenu from './ui/RightClickMenu'
 
@@ -57,6 +48,7 @@ const ContextRow = forwardRef(function ContextRow({ record, onContextAction, ...
 
 export default function DocumentsTable({
   documents,
+  partyLabel = 'client',
   documentType,
   loading,
   selectedRowKey,
@@ -96,11 +88,11 @@ export default function DocumentsTable({
       width: 120,
       render: (_, row) => {
         // getStatut returns a full { name, value, label } object — never render it directly.
-        const statutInfo = getStatut(Number(row?.type), Number(row?.statut))
+        const statutInfo = getStatut(row?.doType ?? row?.type ?? documentType?.value, row?.statut)
 
         return (
           <Tag color={STATUT_COLORS[statutInfo?.name] || 'default'} className="!m-0">
-            {statutInfo?.label ?? ''}
+            {statutInfo?.label ?? row?.statut ?? '—'}
           </Tag>
         )
       }
@@ -114,7 +106,7 @@ export default function DocumentsTable({
       width: 90,
       render: (d) => (d ? dayjs(d).format('DDMMYY') : '')
     },
-    { title: 'N° client', dataIndex: 'clientCode', key: 'clientCode', width: 100 },
+    { title: `N° ${partyLabel}`, dataIndex: 'clientCode', key: 'clientCode', width: 100 },
     {
       title: 'Hors taxe',
       key: 'totalHT',
@@ -122,7 +114,12 @@ export default function DocumentsTable({
       align: 'right',
       render: (_, row) => formatMoney((row.netAPayer || 0) - (row.montantRegle || 0))
     },
-    { title: 'Intitulé client', dataIndex: 'clientIntitule', key: 'clientIntitule', width: 220 }
+    {
+      title: `Intitulé ${partyLabel}`,
+      dataIndex: 'clientIntitule',
+      key: 'clientIntitule',
+      width: 220
+    }
   ]
 
   const rowKey = (row) => `${row.type}-${row.piece}`

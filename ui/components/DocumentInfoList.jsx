@@ -1,293 +1,286 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Button, DatePicker, Empty, Input, InputNumber, Select, Spin, message } from 'antd'
+/* eslint-disable react/prop-types */
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Alert,
+  AutoComplete,
+  Button,
+  DatePicker,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  Spin,
+  message
+} from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
-import { api } from '../utils/api'
+import { api, getCompany } from '../utils/api'
 import DesktopWindow from './ui/DesktopWindow'
-import { Livraison, Messagerie, NatureMarchandises, TYPE_OPTIONS } from '../constants/documentTypes'
+import {
+  canEditFreeField,
+  documentFreeFieldChanges,
+  documentFreeFieldsUrl,
+  freeFieldOptions,
+  readDocumentFreeFields,
+  validFreeFieldValue
+} from '../utils/documentFreeFields'
 
-const normalizeKey = (s) =>
-  String(s ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '')
-    .toLowerCase()
+const errorText = (err) =>
+  err?.response?.data?.message || err?.message || 'Impossible de charger les informations libres.'
 
-const INFO_LIBRE_OPTIONS = {
-  livraison: Livraison,
-  naturedemarchandises: NatureMarchandises,
-  naturemarchandises: NatureMarchandises,
-  type: TYPE_OPTIONS,
-  messagerie: Messagerie
-}
-
-// Resolve the option list for a "table" field from its comment (fallback: name)
-const getOptionsForField = (field) => {
-  if (!field || field.type !== 'table') return null
-  const key = normalizeKey(field.comment || field.name)
-  return INFO_LIBRE_OPTIONS[key] ?? null
-}
-
-/* ------------------------------------------------------------------ */
-/*  Normalizers                                                        */
-/* ------------------------------------------------------------------ */
-
-const normalizeDate = (value) => {
-  if (!value) return null
-  const date = dayjs(value)
-  return date.isValid() && date.year() >= 1900 ? date.format('YYYY-MM-DD') : null
-}
-
-const normalizeValue = ({ type, value }) => {
-  switch (type) {
-    case 'date':
-      return normalizeDate(value)
-    case 'number':
-    case 'amount':
-      return value ?? 0
-    default:
-      return value ?? ''
+function subscribeCompany(listener) {
+  window.addEventListener('storage', listener)
+  window.addEventListener('company-changed', listener)
+  window.addEventListener('focus', listener)
+  return () => {
+    window.removeEventListener('storage', listener)
+    window.removeEventListener('company-changed', listener)
+    window.removeEventListener('focus', listener)
   }
 }
 
-/* ------------------------------------------------------------------ */
-/*  FieldInput                                                         */
-/* ------------------------------------------------------------------ */
-
-function FieldInput({ field, value, onChange }) {
-  const disabled = field.isCalculable
-
+function FieldInput({ field, value, onChange, disabled, id }) {
+  const common = { id, size: 'small', disabled, className: 'w-full' }
   switch (field.type) {
     case 'number':
-      return (
-        <InputNumber
-          size="small"
-          className="w-full"
-          min={0}
-          precision={0}
-          disabled={disabled}
-          style={{ width: '100%' }}
-          value={value}
-          onChange={(v) => onChange(v ?? 0)}
-        />
-      )
-
     case 'amount':
       return (
         <InputNumber
-          size="small"
-          className="w-full"
-          precision={2}
+          {...common}
           style={{ width: '100%' }}
           decimalSeparator=","
-          disabled={disabled}
-          value={value}
-          onChange={(v) => onChange(v ?? 0)}
+          value={value === 0 ? null : (value ?? null)}
+          onChange={onChange}
         />
       )
-
-    case 'date':
+    case 'date': {
+      // Read calendar dates without converting the API's timezone suffix.
+      const date = typeof value === 'string' ? dayjs(value.slice(0, 10)) : null
       return (
         <DatePicker
-          size="small"
-          className="w-full"
+          {...common}
           format="DD/MM/YYYY"
-          disabled={disabled}
-          value={value ? dayjs(value) : null}
-          onChange={(d) => onChange(d ? d.format('YYYY-MM-DD') : null)}
-        />
-      )
-
-    case 'table': {
-      const options = getOptionsForField(field)
-
-      // No mapping found -> fall back to plain text
-      if (!options) {
-        return (
-          <Input
-            size="small"
-            maxLength={field.size || undefined}
-            disabled={disabled}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        )
-      }
-
-      // Make sure an unknown stored value stays visible in the dropdown
-      const safeOptions =
-        value && !options.some((o) => o.value === value)
-          ? [...options, { value, label: value }]
-          : options
-
-      return (
-        <Select
-          size="small"
-          style={{ width: '100%' }}
-          disabled={disabled}
-          value={value || undefined}
-          placeholder="—"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={safeOptions}
-          onChange={(v) => onChange(v ?? '')}
+          value={date?.isValid() && date.year() >= 1900 ? date : null}
+          onChange={(next) => onChange(next ? next.format('YYYY-MM-DD') : null)}
         />
       )
     }
-
-    default: // 'text'
+    case 'table':
+      return (
+        <AutoComplete
+          {...common}
+          allowClear
+          placeholder="Sélectionner ou saisir"
+          value={value == null ? '' : String(value)}
+          options={freeFieldOptions(field).map((option) => ({
+            ...option,
+            value: String(option.value),
+            originalValue: option.value
+          }))}
+          filterOption={(input, option) =>
+            String(option.label).toLocaleLowerCase('fr').includes(input.toLocaleLowerCase('fr'))
+          }
+          onChange={(next) => onChange(next ?? '')}
+          onSelect={(_next, option) => onChange(option.originalValue)}
+        />
+      )
+    default:
       return (
         <Input
-          size="small"
+          {...common}
           maxLength={field.size || undefined}
-          disabled={disabled}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+          value={value ?? ''}
+          onChange={(event) => onChange(event.target.value)}
         />
       )
   }
 }
 
-/* ------------------------------------------------------------------ */
-/*  DocumentInfoList                                                   */
-/* ------------------------------------------------------------------ */
-
-export default function DocumentInfoList({ open, onClose, docType, docNumber }) {
+function DocumentFreeFieldsEditor({ onClose, docType, docNumber }) {
   const [fields, setFields] = useState([])
-  const [original, setOriginal] = useState({}) // values as loaded from the server
-  const [values, setValues] = useState({}) // values as currently edited
-  const [loading, setLoading] = useState(false)
+  const [values, setValues] = useState({})
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [reload, setReload] = useState(0)
+  const saveRequest = useRef(null)
 
-  const url = `/documents/${docType}/${docNumber}/info-libre`
+  useEffect(() => {
+    const controller = new AbortController()
+    const fetchInfo = async () => {
+      try {
+        const { data } = await api.get(documentFreeFieldsUrl(docType, docNumber), {
+          signal: controller.signal
+        })
+        if (controller.signal.aborted) return
+        const list = readDocumentFreeFields(data)
+        setFields(list)
+        setValues(Object.fromEntries(list.map((field) => [field.name, field.value])))
+      } catch (err) {
+        if (!controller.signal.aborted) setError(errorText(err))
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+    fetchInfo()
+    return () => controller.abort()
+  }, [docType, docNumber, reload])
 
-  const fetchInfo = useCallback(async () => {
+  useEffect(() => () => saveRequest.current?.abort(), [])
+
+  const refresh = () => {
     setLoading(true)
     setError(null)
-    try {
-      const { data } = await api.get(url)
-      const list = Array.isArray(data) ? data : []
-      const initial = Object.fromEntries(list.map((f) => [f.name, normalizeValue(f)]))
-      setFields(list)
-      setOriginal(initial)
-      setValues(initial)
-    } catch (err) {
-      setError(
-        err?.response?.data?.message || err?.message || 'Impossible de charger les informations.'
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [url])
+    setReload((previous) => previous + 1)
+  }
 
-  // Fetch each time the window opens so the data is always fresh.
-  useEffect(() => {
-    if (open) fetchInfo()
-  }, [open, fetchInfo])
-
-  // Only the fields the user actually changed
-  const changes = useMemo(
-    () => Object.fromEntries(Object.entries(values).filter(([name, v]) => v !== original[name])),
-    [values, original]
+  const changes = documentFreeFieldChanges(fields, values)
+  const dirty = Object.keys(changes).length > 0
+  const invalid = fields.some(
+    (field) =>
+      Object.hasOwn(changes, field.name) && !validFreeFieldValue(field, changes[field.name])
   )
-  const changeCount = Object.keys(changes).length
 
   const handleSave = async () => {
+    if (!dirty || invalid || saveRequest.current || loading) return
+    const controller = new AbortController()
+    saveRequest.current = controller
     setSaving(true)
     try {
-      await api.patch(url, changes)
+      const { data } = await api.patch(documentFreeFieldsUrl(docType, docNumber), changes, {
+        signal: controller.signal
+      })
+      if (controller.signal.aborted) return
+      if (data?.success === false) {
+        message.error(data.message || 'Échec de l’enregistrement des informations libres.')
+        if (data.reloadRequired === true) refresh()
+        return
+      }
+      // Commit the successful PATCH before reloading, even if the GET later fails.
+      setFields((previous) =>
+        previous.map((field) =>
+          Object.hasOwn(changes, field.name) ? { ...field, value: changes[field.name] } : field
+        )
+      )
       message.success('Informations enregistrées')
-      await fetchInfo()
+      refresh()
     } catch (err) {
-      message.error(err?.response?.data?.message || err?.message || "Échec de l'enregistrement")
+      if (!controller.signal.aborted) {
+        message.error(errorText(err))
+        if (err?.response?.data?.reloadRequired === true) refresh()
+      }
     } finally {
-      setSaving(false)
+      if (!controller.signal.aborted) {
+        saveRequest.current = null
+        setSaving(false)
+      }
     }
   }
 
   return (
     <DesktopWindow
-      open={open}
+      open
       onClose={onClose}
+      canClose={!saving}
       width={520}
-      bodyClassName="px-4 py-3"
-      title={`Informations libre — ${docNumber}`}
+      title={`Informations libres — ${docNumber}`}
     >
-      {loading && (
-        <div className="flex justify-center py-10">
-          <Spin />
-        </div>
-      )}
-
-      {!loading && error && (
-        <Alert
-          type="error"
-          showIcon
-          title={error}
-          action={
-            <Button size="small" icon={<ReloadOutlined />} onClick={fetchInfo}>
-              Réessayer
-            </Button>
-          }
-        />
-      )}
-
-      {!loading && !error && fields.length === 0 && (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aucune information libre" />
-      )}
-
-      {!loading && !error && fields.length > 0 && (
-        <>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 py-2 px-2">
-            {fields.map((field) => {
-              const wide = field.type === 'text' && field.size > 30
-              const dirty = values[field.name] !== original[field.name]
-              return (
-                <div key={field.name} className={wide ? 'col-span-2 w-full' : 'w-full'}>
-                  <label className="mb-0.5 flex items-center gap-1 text-[13px] font-medium text-gray-700">
-                    {field.name}
-                    {dirty && <span className="h-1.5 w-1.5 rounded-full bg-green-500" />}
-                  </label>
-                  <FieldInput
-                    field={field}
-                    value={values[field.name]}
-                    onChange={(v) => setValues((prev) => ({ ...prev, [field.name]: v }))}
-                  />
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Sticky action bar */}
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-300 bg-gradient-to-t from-white to-gray-100 p-2">
-            <span className="text-[12px]">
-              {changeCount > 0
-                ? `${changeCount} modification${changeCount > 1 ? 's' : ''}`
-                : 'Aucune modification'}
-            </span>
-            <div className="flex gap-1.5">
-              <Button
-                size="small"
-                disabled={changeCount === 0 || saving}
-                onClick={() => setValues(original)}
-              >
-                Annuler
-              </Button>
-              <Button
-                size="small"
-                type="primary"
-                disabled={changeCount === 0}
-                loading={saving}
-                onClick={handleSave}
-              >
-                Enregistrer
-              </Button>
+      <div className="flex max-h-[65vh] flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {loading ? (
+            <div className="flex justify-center py-10">
+              <Spin />
             </div>
-          </div>
-        </>
-      )}
+          ) : error ? (
+            <Alert
+              type="error"
+              showIcon
+              title={error}
+              action={
+                <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>
+                  Réessayer
+                </Button>
+              }
+            />
+          ) : fields.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aucune information libre" />
+          ) : (
+            <Form
+              layout="vertical"
+              size="small"
+              className="grid grid-cols-2 gap-x-3 gap-y-1 [&_.ant-form-item]:mb-0! [&_.ant-form-item-label]:pb-px!"
+            >
+              {fields.map((field, index) => {
+                const dirtyField = Object.hasOwn(changes, field.name)
+                const invalidField = dirtyField && !validFreeFieldValue(field, values[field.name])
+                const id = `document-free-field-${index}`
+                return (
+                  <Form.Item
+                    key={field.name}
+                    htmlFor={id}
+                    label={
+                      <span>
+                        {field.name}
+                        {dirtyField && <span className="ml-1 text-green-600">•</span>}
+                      </span>
+                    }
+                    tooltip={field.comment || undefined}
+                    className={field.type === 'text' && field.size > 30 ? 'col-span-2' : ''}
+                    validateStatus={invalidField ? 'error' : undefined}
+                    help={invalidField ? 'Saisissez une valeur valide.' : undefined}
+                  >
+                    <FieldInput
+                      id={id}
+                      field={field}
+                      value={values[field.name]}
+                      disabled={saving || !canEditFreeField(field)}
+                      onChange={(value) =>
+                        setValues((previous) => ({ ...previous, [field.name]: value }))
+                      }
+                    />
+                  </Form.Item>
+                )
+              })}
+            </Form>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-300 bg-gradient-to-t from-white to-gray-100 p-2">
+          <Button size="small" disabled={saving} onClick={onClose}>
+            Fermer
+          </Button>
+          <Button
+            size="small"
+            disabled={!dirty || saving || loading || !!error}
+            onClick={() =>
+              setValues(Object.fromEntries(fields.map((field) => [field.name, field.value])))
+            }
+          >
+            Annuler
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            disabled={!dirty || invalid || loading || !!error}
+            loading={saving}
+            onClick={handleSave}
+          >
+            Enregistrer
+          </Button>
+        </div>
+      </div>
     </DesktopWindow>
+  )
+}
+
+export default function DocumentInfoList({ open, onClose, docType, docNumber }) {
+  const company = useSyncExternalStore(subscribeCompany, getCompany, () => null)
+  if (!open) return null
+  return (
+    <DocumentFreeFieldsEditor
+      key={JSON.stringify([company, docType, docNumber])}
+      onClose={onClose}
+      docType={docType}
+      docNumber={docNumber}
+    />
   )
 }

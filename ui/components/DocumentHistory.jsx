@@ -223,7 +223,6 @@ function HistoryContent({ type, piece, company, onClose }) {
   const [state, setState] = useState({ loading: true })
   const [selected, setSelected] = useState(null)
   const [details, setDetails] = useState(null)
-  const [reload, setReload] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     getDocumentHistory(type, piece, company, controller.signal).then(
@@ -237,7 +236,7 @@ function HistoryContent({ type, piece, company, onClose }) {
       }
     )
     return () => controller.abort()
-  }, [type, piece, company, reload])
+  }, [type, piece, company])
   return (
     <>
       {state.loading ? (
@@ -262,26 +261,6 @@ function HistoryContent({ type, piece, company, onClose }) {
         />
       )}
       <footer className="flex items-center justify-end gap-2 border-t border-gray-300 bg-gray-50 p-2">
-        <Button
-          size="small"
-          disabled={state.loading}
-          onClick={() => {
-            setDetails(null)
-            setSelected(null)
-            setState({ loading: true })
-            setReload((value) => value + 1)
-          }}
-        >
-          Actualiser
-        </Button>
-        <Button
-          size="small"
-          type="primary"
-          disabled={!selected || state.loading || !!state.error}
-          onClick={() => setDetails(selected)}
-        >
-          Consulter
-        </Button>
         <Button size="small" onClick={onClose}>
           Fermer
         </Button>

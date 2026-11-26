@@ -17,6 +17,8 @@ import ShowClient from './components/ShowClient'
 import ValorisationWindow from './components/ValorisationWindow'
 
 const Home = lazy(() => import('./pages/Home'))
+const DocumentsVent = lazy(() => import('./pages/DocumentsVent'))
+const DocumentsAchat = lazy(() => import('./pages/DocumentsAchat'))
 
 export const router = createHashRouter([
   {
@@ -31,6 +33,14 @@ export const router = createHashRouter([
           {
             index: true,
             element: <Home />
+          },
+          {
+            path: 'documents-vente',
+            element: <DocumentsVent />
+          },
+          {
+            path: 'documents-achat',
+            element: <DocumentsAchat />
           },
           {
             path: '*',

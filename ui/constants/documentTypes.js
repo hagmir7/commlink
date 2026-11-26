@@ -66,6 +66,20 @@ export const DOCUMENT_TYPES = [
   // }
 ]
 
+export const PURCHASE_DOCUMENT_TYPES = [
+  { type: 'DocumentTypeAchatDemande', value: 10, label: "Demande d'achat", code: 'DA' },
+  { type: 'DocumentTypeAchatCommande', value: 11, label: 'Préparation de commande', code: 'PC' },
+  { type: 'DocumentTypeAchatCommandeConf', value: 12, label: 'Bon de commande', code: 'BC' },
+  { type: 'DocumentTypeAchatLivraison', value: 13, label: 'Bon de livraison', code: 'BL' },
+  { type: 'DocumentTypeAchatReprise', value: 14, label: 'Bon de retour', code: 'BR' },
+  { type: 'DocumentTypeAchatAvoir', value: 15, label: "Bon d'avoir financier", code: 'AV' },
+  { type: 'DocumentTypeAchatFacture', value: 16, label: 'Facture', code: 'FA' },
+  { type: 'DocumentTypeAchatFactureCpta', value: 17, label: 'Facture comptabilisée', code: 'FC' },
+  { type: 'DocumentTypeAchatArchive', value: 18, label: 'Document archivé', code: 'AR' }
+].map((type) => ({ ...type, domain: 1 }))
+
+export const ALL_DOCUMENT_TYPES = [...DOCUMENT_TYPES, ...PURCHASE_DOCUMENT_TYPES]
+
 // Default landing type, per your spec (documents?type=DocumentTypeVenteDevis)
 export const DEFAULT_DOCUMENT_TYPE = DOCUMENT_TYPES.find((t) => t.value === 0)
 

@@ -7,13 +7,17 @@ import DesktopWindow from './ui/DesktopWindow'
 
 export const DEFAULT_DOCUMENT_TYPE = DOCUMENT_TYPES.find((t) => t.value === 0)
 
-export default function SelectDocumentTypeModal({ open, onCancel }) {
+export default function SelectDocumentTypeModal({
+  open,
+  onCancel,
+  documentTypes = DOCUMENT_TYPES
+}) {
   const navigate = useNavigate()
-  const [documentType, setDocumentType] = useState(DEFAULT_DOCUMENT_TYPE?.value)
+  const [documentType, setDocumentType] = useState(documentTypes[0]?.value)
   const [loading, setLoading] = useState(false)
 
   const handleOk = () => {
-    const selected = DOCUMENT_TYPES.find((t) => t.value === documentType)
+    const selected = documentTypes.find((t) => t.value === documentType)
     if (!selected) return
 
     setLoading(true)
@@ -24,7 +28,7 @@ export default function SelectDocumentTypeModal({ open, onCancel }) {
   }
 
   const handleClose = () => {
-    setDocumentType(DEFAULT_DOCUMENT_TYPE?.value)
+    setDocumentType(documentTypes[0]?.value)
     onCancel()
   }
 
@@ -40,7 +44,7 @@ export default function SelectDocumentTypeModal({ open, onCancel }) {
           onChange={(e) => setDocumentType(e.target.value)}
           style={{ display: 'flex', flexDirection: 'column', gap: 3 }}
         >
-          {DOCUMENT_TYPES.map((type) => (
+          {documentTypes.map((type) => (
             <Radio key={type.value} value={type.value} className="text-[14px]">
               {type.label}
             </Radio>

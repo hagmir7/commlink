@@ -1,6 +1,6 @@
 import { BorderOutlined, CloseOutlined, MinusOutlined } from '@ant-design/icons'
 import { getDocumentTypeLabel, getStatut } from '../utils/helpers'
-import { DOCUMENT_TYPES } from '../constants/documentTypes'
+import { ALL_DOCUMENT_TYPES as DOCUMENT_TYPES } from '../constants/documentTypes'
 
 export default function DocumentBarTitle({ piece, document, documentType }) {
   return (
@@ -15,9 +15,13 @@ export default function DocumentBarTitle({ piece, document, documentType }) {
 
         {piece ? (
           <span className="text-[13px] text-gray-800 font-semibold truncate">
-            {getDocumentTypeLabel(document?.doType)} :{' '}
-            {getStatut(document?.doType, document?.statut)?.label ?? 'Chargement...'} N° {piece}{' '}
-            {document?.clientCode ?? ''} {document?.clientIntitule ?? ''}
+            {DOCUMENT_TYPES.find((item) => item.type === documentType)?.label ||
+              getDocumentTypeLabel(document?.doType)}{' '}
+            :{' '}
+            {getStatut(document?.doType, document?.statut)?.label ??
+              document?.statut ??
+              'Chargement...'}{' '}
+            N° {piece} {document?.clientCode ?? ''} {document?.clientIntitule ?? ''}
           </span>
         ) : (
           <span className="text-[13px] text-gray-800">

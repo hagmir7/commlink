@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Button, message, Select, Typography } from 'antd'
+import { Alert, Button, message, Select, Typography } from 'antd'
 import { CaretDownOutlined, CaretUpOutlined, DownOutlined } from '@ant-design/icons'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
@@ -14,6 +14,9 @@ import StockUnavailabilityModal from '../components/ui/StockUnavailabilityModal'
 import useUnavailabilityQueue from '../hooks/useUnavailabilityQueue'
 import { dateFormat } from '../utils/date'
 import DocumentArticleStock from '../components/DocumentArticleStock'
+import { documentTypeParams } from '../utils/documentTypeParams'
+import { documentEditorProfile } from '../utils/documentEditor'
+import { getAllowedTargets } from '../constants/transform'
 
 const { Text } = Typography
 
@@ -37,6 +40,9 @@ export default function CreateDocument() {
   const [searchParams] = useSearchParams()
 
   const documentType = searchParams.get('documentType')
+  const profile = documentEditorProfile(documentType)
+  const isPurchase = !!profile?.isPurchase
+  const canTransform = getAllowedTargets(documentType).length > 0
 
   const [document, setDocument] = useState(null)
   const [lineItems, setLineItems] = useState([])
@@ -48,6 +54,9 @@ export default function CreateDocument() {
   const linesRef = useRef(null)
   const headerRef = useRef(null)
   const requestIdRef = useRef(0)
+  const invalidateDocumentRequest = useCallback(() => {
+    requestIdRef.current += 1
+  }, [])
 
   // Derived selection state
   const hasSelection = selectedRows.length > 0
@@ -70,10 +79,15 @@ export default function CreateDocument() {
       if (!silent) setLoadingDocument(true)
 
       try {
-        const response = await api.get(`documents/${currentPiece}`)
+        const response = await api.get(`documents/${encodeURIComponent(currentPiece)}`, {
+          params: documentTypeParams(documentType)
+        })
         if (requestId !== requestIdRef.current) return
 
         const data = response.data
+        if (data?.doType != null && data.doType !== documentTypeParams(documentType).doType) {
+          throw new Error('Le document retourné ne correspond pas au type demandé.')
+        }
         setDocument(data)
         setLineItems(data?.lignes ?? [])
       } catch (error) {
@@ -114,7 +128,8 @@ export default function CreateDocument() {
       setDocument(null)
       setLineItems([])
     }
-  }, [piece, documentType, fetchDocument])
+    return invalidateDocumentRequest
+  }, [piece, documentType, fetchDocument, invalidateDocumentRequest])
 
   /**
    * Update existing document
@@ -126,7 +141,10 @@ export default function CreateDocument() {
 
     let response
     try {
-      response = await api.patch(`documents/${documentType}/${piece}`, data)
+      response = await api.patch(`documents/${documentType}/${encodeURIComponent(piece)}`, {
+        ...data,
+        documentType
+      })
     } catch (error) {
       console.error('Error updating document:', error)
       message.error(getErrorMessage(error, 'Erreur lors de la modification du document'))
@@ -148,7 +166,7 @@ export default function CreateDocument() {
 
     let response
     try {
-      response = await api.post('documents', data)
+      response = await api.post('documents', { ...data, documentType })
 
       const createdPiece = response.data?.piece
 
@@ -156,7 +174,10 @@ export default function CreateDocument() {
         throw new Error('Le numéro de pièce est absent de la réponse')
       }
 
-      navigate(`/documents/${createdPiece}?documentType=${documentType}`)
+      navigate(
+        `/documents/${encodeURIComponent(createdPiece)}?documentType=${encodeURIComponent(documentType)}`,
+        { replace: true }
+      )
     } catch (error) {
       message.error(getErrorMessage(error, 'Erreur lors de la création du document'))
       throw error
@@ -182,7 +203,7 @@ export default function CreateDocument() {
    * Only used after sending the document (WhatsApp).
    */
   const handleUpdateStatusToEnvoyer = async () => {
-    if (!piece) return
+    if (!piece || isPurchase) return
 
     try {
       const saved = await headerRef.current?.submitWithStatut(ENVOYER_STATUT_VALUE)
@@ -215,9 +236,11 @@ export default function CreateDocument() {
   const handleAction = async (value) => {
     switch (value) {
       case 'transform':
+        if (!canTransform) return
         await linesRef.current?.transform()
         break
       case 'integrate':
+        if (isPurchase) return
         setIntegrationOpen(true)
         break
 
@@ -234,6 +257,8 @@ export default function CreateDocument() {
     fetchDocument(piece, { silent: true })
     queue.start(data)
   }
+
+  if (!profile) return <Alert type="error" title="Type de document invalide ou manquant." />
 
   return (
     <div
@@ -252,6 +277,7 @@ export default function CreateDocument() {
       />
       {/* Document header */}
       <DocumentHeaderForm
+        key={`header:${documentType}:${piece || 'new'}`}
         ref={headerRef}
         piece={piece}
         document={document}
@@ -261,6 +287,7 @@ export default function CreateDocument() {
       />
       {/* Document lines */}
       <DocumentLines
+        key={`lines:${documentType}:${piece || 'new'}`}
         ref={linesRef}
         lineItems={lineItems}
         piece={piece}
@@ -282,11 +309,19 @@ export default function CreateDocument() {
           options={[
             {
               label: 'Transformer',
-              options: [{ value: 'transform', label: 'Transformer le(s) document(s)' }]
+              options: [
+                {
+                  value: 'transform',
+                  label: 'Transformer le(s) document(s)',
+                  disabled: !canTransform
+                }
+              ]
             },
             {
               label: 'Intégrer',
-              options: [{ value: 'integrate', label: 'Integrer des documents...' }]
+              options: [
+                { value: 'integrate', label: 'Integrer des documents...', disabled: isPurchase }
+              ]
             }
           ]}
         />

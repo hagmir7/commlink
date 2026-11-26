@@ -316,7 +316,20 @@ ipcMain.handle('whatsapp:has-desktop', () => whatsapp.hasDesktopApp())
 if (gotSingleInstanceLock) {
   app.whenReady().then(() => {
     electronApp.setAppUserModelId(APP_ID)
-    createMenu()
+    createMenu({
+      onNavigate: (route) => {
+        showOrCreateMainWindow()
+        const target = mainWindow
+        const navigate = () => {
+          if (target && !target.isDestroyed() && !target.webContents.isDestroyed()) {
+            target.webContents.send('app:navigate', route)
+          }
+        }
+        if (target.webContents.isLoadingMainFrame()) {
+          target.webContents.once('did-finish-load', navigate)
+        } else navigate()
+      }
+    })
     initUpdater()
 
     app.on('browser-window-created', (_, window) => {

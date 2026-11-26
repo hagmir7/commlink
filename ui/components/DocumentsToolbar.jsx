@@ -20,18 +20,19 @@ export default function DocumentsToolbar({
   onSearchChange,
   onRefresh,
   activeFilterCount = 0,
-  onClearFilters
+  onClearFilters,
+  partyLabel = 'Client'
 }) {
   const filterContent = (
     <div className="p-3 w-72 flex flex-col gap-3 bg-white shadow-lg rounded border border-gray-200">
       <div>
-        <div className="text-[12px] text-gray-600 mb-1">Client</div>
+        <div className="text-[12px] text-gray-600 mb-1">{partyLabel}</div>
         <Select
           allowClear
           showSearch
           size="small"
           className="w-full"
-          placeholder="Tous les clients"
+          placeholder={`Tous les ${partyLabel.toLowerCase()}s`}
           options={clientOptions}
           value={clientCode || undefined}
           onChange={onClientChange}

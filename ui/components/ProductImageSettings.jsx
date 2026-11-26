@@ -38,29 +38,42 @@ export default function ProductImageSettings() {
   }
   return (
     <div>
-      <Divider titlePlacement="start">Images articles</Divider>
-      <Alert
-        type={configured ? 'success' : 'info'}
-        showIcon
-        title={
-          configured
-            ? 'Clé API images configurée'
-            : 'Configurez la clé API pour afficher les images articles.'
-        }
-      />
-      <Input.Password
-        className="mt-2"
-        autoComplete="new-password"
-        aria-label="Clé API images"
-        placeholder={configured ? 'Nouvelle clé API (facultatif)' : 'Clé API images'}
-        value={key}
-        onChange={(event) => setKey(event.target.value)}
-        disabled={saving}
-      />
-      <Button className="mt-2" size="small" onClick={save} loading={saving} disabled={!key.trim()}>
-        Enregistrer la clé
-      </Button>
-      {error && <Alert className="mt-2" type="error" title={error} />}
+      <Divider titlePlacement="start" style={{ padding: 2, margin: 0 }}>
+        <span className="text-sm">Images articles</span>
+      </Divider>
+
+      <div className="space-y-3">
+        <Alert
+          type={configured ? 'success' : 'info'}
+          showIcon
+          style={{ padding: 2 }}
+          title={
+            configured
+              ? 'Clé API images configurée'
+              : 'Configurez la clé API pour afficher les images articles.'
+          }
+        />
+        <Input.Password
+          className="mt-2"
+          autoComplete="new-password"
+          size="small"
+          aria-label="Clé API images"
+          placeholder={configured ? 'Nouvelle clé API (facultatif)' : 'Clé API images'}
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+          disabled={saving}
+        />
+        <Button
+          className="mt-2"
+          size="small"
+          onClick={save}
+          loading={saving}
+          disabled={!key.trim()}
+        >
+          Enregistrer la clé
+        </Button>
+        {error && <Alert className="mt-2" type="error" title={error} />}
+      </div>
     </div>
   )
 }

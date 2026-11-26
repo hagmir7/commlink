@@ -29,7 +29,9 @@ the backend implementation.
 | `electron/services/`              | PDF downloads, printing, WhatsApp, and native menus                                     |
 | `ui/main.jsx`, `ui/App.jsx`       | Renderer startup and application composition                                            |
 | `ui/routes.jsx`                   | Hash routes, layouts, document editor and detail views                                  |
-| `ui/pages/Home.jsx`               | Document listing, filters, polling, selection, and document actions                     |
+| `ui/pages/Home.jsx`               | Management dashboard with sales, purchase, and stock shortcuts                          |
+| `ui/pages/DocumentsVent.jsx`      | Sales document listing, filters, polling, selection, and document actions               |
+| `ui/pages/DocumentsAchat.jsx`     | Purchase documents page                                                                 |
 | `ui/pages/create-document.jsx`    | Document editor orchestration, loading, line selection, and stock workflows             |
 | `ui/components/`                  | Business forms, tables, document actions, and dialogs                                   |
 | `ui/components/Client/`           | Customer form tabs and shared customer form primitives                                  |
@@ -105,6 +107,22 @@ when the task explicitly calls for publishing a release.
 - Use `ui/constants/documentTypes.js` and `ui/constants/transform.js` for document
   mappings. Numeric values, API type names, statuses, and piece numbers are
   business identifiers; do not casually rename or renumber them.
+- Sales and purchases share the document-list screen through `DocumentsVent`.
+  `DocumentsAchat` supplies `PURCHASE_DOCUMENT_TYPES` (SQL DO_Type 10–18, domain 1);
+  sales keep their existing domain 0 types. Preserve both `doType` and
+  `doDomaine` in list and detail requests using `documentTypeParams`.
+  `Traitement` in the native menu opens `/documents-vente` or `/documents-achat`;
+  `/` is the management dashboard; unavailable shortcuts are marked “À venir”. Run
+  `node --test tests/documentTypes.test.cjs tests/documentMenu.test.cjs` for these contracts.
+- The document editor uses purchase supplier options (`type=1`). Purchase status
+  labels/codes for DO_Type 10–17 are defined in `ui/constants/purchaseStatuses.js`;
+  retain API enum names when available. Type 17 offers only status 2; type 18 keeps
+  API options. Run `node --test tests/purchaseStatuses.test.cjs` after status changes.
+  Preserve stored status codes rather than
+  replacing them with sales defaults, and never add `CL` to supplier accounts.
+  Sales-only transformation, integration, history, solvability and footer actions
+  must not be submitted for purchases without their backend contracts. Run
+  `node --test tests/documentEditor.test.cjs` for editor request regressions.
 - A document's `piece` and its document type jointly identify document operations.
   Preserve route/query context when navigating, transforming, or refreshing.
 - `useLineItems` assigns server rows position-based keys and temporary keys to
@@ -141,6 +159,15 @@ when the task explicitly calls for publishing a release.
   response. Keep explicit `false`, `0`, and empty strings; clearing a closing period
   sends `1753-01-01` for both dates. Run
   `node --test tests/clientParametres.test.cjs` for the PATCH and options contracts.
+- Document infos libres use `DocumentInfoList.jsx` for both sales and purchases.
+  Read names, types and table options from the typed document `info-libre` endpoint;
+  PATCH only edited writable fields in one name/value object. Table controls allow
+  selecting API options or entering text; surface server validation errors (the
+  API may restrict table values to configured options). Reload after success or
+  any response with `reloadRequired=true`.
+  Preserve null amounts and zeroes,
+  keep calculated/unknown field types read-only, and cancel stale requests on close,
+  document or company changes. Run `node --test tests/documentFreeFields.test.cjs`.
 - Solvability is display-only. Load SQL options and Sage figures independently,
   keep missing amounts distinct from zero, and format the API calendar dates
   without timezone shifts. Use the shared company reader and cancel stale work

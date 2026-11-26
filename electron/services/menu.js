@@ -1,7 +1,7 @@
 const { Menu } = require('electron')
 const { createShowWindow } = require('../windows/showWindow')
 
-function createMenu() {
+function createMenu({ onNavigate } = {}) {
   const template = [
     {
       label: 'Fichier',
@@ -72,6 +72,13 @@ function createMenu() {
     //   ]
     // },
 
+    {
+      label: 'Traitement',
+      submenu: [
+        { label: 'Documents des ventes', click: () => onNavigate?.('/documents-vente') },
+        { label: 'Documents des achats', click: () => onNavigate?.('/documents-achat') }
+      ]
+    },
     {
       label: 'Affichage',
       submenu: [
