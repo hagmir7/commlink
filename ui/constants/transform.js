@@ -45,7 +45,7 @@ export const PURCHASE_TRANSFER_TARGETS = {
     label: 'Bon de livraison',
     supported: true
   },
-  FactureAchat: { value: 'DocumentTypeAchatFacture', label: 'Facture', supported: false },
+  FactureAchat: { value: 'DocumentTypeAchatFacture', label: 'Facture', supported: true },
   RetourAchat: { value: 'DocumentTypeAchatReprise', label: 'Bon de retour', supported: false },
   AvoirFinancierAchat: {
     value: 'DocumentTypeAchatAvoir',
@@ -81,7 +81,7 @@ export const PURCHASE_TRANSFER_RULES = {
     purchaseRule('LivraisonAchat', true),
     purchaseRule('FactureAchat')
   ],
-  DocumentTypeAchatLivraison: [purchaseRule('FactureAchat')],
+  DocumentTypeAchatLivraison: [purchaseRule('FactureAchat', true)],
   DocumentTypeAchatReprise: [purchaseRule('FactureAvoirAchat')],
   DocumentTypeAchatAvoir: [purchaseRule('FactureAvoirAchat')],
   DocumentTypeAchatFacture: [

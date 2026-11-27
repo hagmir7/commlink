@@ -107,7 +107,7 @@ test('Sage-style target outline keeps unsupported operations visible but disable
   assert.equal(purchaseTransferChoices('DocumentTypeAchatReprise', [])[0].available, false)
   assert.equal(
     purchaseTransferTargets([
-      { target: 'FactureAchat', documentType: 'DocumentTypeAchatFacture' }
+      { target: 'FactureAchat', documentType: 'DocumentTypeAchatFacture', supported: false }
     ])[0].available,
     false
   )
@@ -128,7 +128,7 @@ test('every purchase source follows the supplied target matrix even when the API
       ['CommandeAchat', 'LivraisonAchat']
     ],
     ['DocumentTypeAchatCommandeConf', ['LivraisonAchat', 'FactureAchat'], ['LivraisonAchat']],
-    ['DocumentTypeAchatLivraison', ['FactureAchat'], []],
+    ['DocumentTypeAchatLivraison', ['FactureAchat'], ['FactureAchat']],
     ['DocumentTypeAchatReprise', ['FactureAvoirAchat'], []],
     ['DocumentTypeAchatAvoir', ['FactureAvoirAchat'], []],
     [
@@ -185,11 +185,50 @@ test('demande transfers use PrepaCommandeAchat and navigate to the preparation t
   assert.equal(blocked.calls.length, 0)
 })
 
+test('purchase delivery notes can become invoices with an empty body and the invoice destination type', async () => {
+  const {
+    purchaseTransferTargets,
+    purchaseTransferChoices,
+    canTransferPurchaseTarget,
+    canTransferPurchaseToExisting
+  } = await utility
+  const [entry] = purchaseTransferTargets(
+    [
+      {
+        target: 'FactureAchat',
+        documentType: 'DocumentTypeAchatFacture',
+        label: 'Facture',
+        supported: true
+      }
+    ],
+    'DocumentTypeAchatLivraison'
+  )
+  assert.equal(entry.available, true)
+  assert.equal(purchaseTransferChoices('DocumentTypeAchatLivraison', [entry])[0].available, true)
+  assert.equal(canTransferPurchaseTarget(entry, true, 'DocumentTypeAchatLivraison'), false)
+  assert.equal(canTransferPurchaseToExisting('DocumentTypeAchatLivraison', entry), false)
+  const state = await transferContext({
+    currentDocumentType: 'DocumentTypeAchatLivraison',
+    selected: entry
+  })
+  await state.context.transfer()
+  assert.equal(state.calls[0].name, 'transformDocument')
+  assert.equal(state.calls[0].args[0], 'DocumentTypeAchatLivraison')
+  assert.equal(state.calls[0].args[2], 'FactureAchat')
+  assert.deepEqual(plain(state.calls[0].args[3]), {})
+  assert.equal(state.navigations[0][0], '/documents/D%2F2?documentType=DocumentTypeAchatFacture')
+})
+
 test('unsupported purchase targets do not block supported choices or become executable', async () => {
   const { purchaseTransferTargets, purchaseTransferChoices } = await utility
   const entries = purchaseTransferTargets([
     ...sample,
-    { target: 'FactureAchat', documentType: 'DocumentTypeAchatFacture', label: 'Facture' },
+    {
+      target: 'FactureAchat',
+      documentType: 'DocumentTypeAchatFacture',
+      label: 'Facture',
+      supported: false
+    },
     { target: 'PreparationAchat', documentType: 'DocumentTypeAchatCommande', label: 'Préparation' }
   ])
   assert.deepEqual(

@@ -74,7 +74,10 @@ export function purchaseTransferTargets(data, sourceType) {
         throw new Error(`Capacité de transformation invalide : ${key}.`)
       capabilities[key] = entry[key]
     }
-    if (entry.target === 'PrepaCommandeAchat' && entry.supportsSelectedLines == null) {
+    if (
+      ['PrepaCommandeAchat', 'FactureAchat'].includes(entry.target) &&
+      entry.supportsSelectedLines == null
+    ) {
       capabilities.supportsSelectedLines = false
     }
     return {

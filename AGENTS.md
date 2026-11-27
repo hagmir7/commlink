@@ -127,7 +127,8 @@ when the task explicitly calls for publishing a release.
   document's `/transform/targets` API. Use its target codes, document types and labels;
   `PURCHASE_TRANSFER_RULES` in `ui/constants/transform.js` defines the source matrix:
   demande → `PrepaCommandeAchat`; préparation → `CommandeAchat`/`LivraisonAchat`;
-  commande → `LivraisonAchat`. Other listed purchase targets remain disabled, and
+  commande → `LivraisonAchat`; livraison → `FactureAchat` (whole document; selected
+  lines/existing destinations require explicit API capability flags). Other listed purchase targets remain disabled, and
   comptabilisée/archive have no targets. Intersect these rules with API capabilities
   in both target selection and submission guards. The
   target parser honors `supported=false` and displays `unavailableReason`.
