@@ -21,13 +21,24 @@ import {
   transformLines,
   parseTransferResult
 } from '../api/transformApi'
+import PurchaseTransfer from './PurchaseTransfer'
+import { documentEditorProfile } from '../utils/documentEditor'
 
 dayjs.extend(customParseFormat)
 
 // DEFAULT_STATUT peut exposer { label, value } ou seulement { label } selon votre fichier de constantes.
 const DEFAULT_STATUT_VALUE = DEFAULT_STATUT?.value ?? DEFAULT_STATUT?.label
 
-export default function TransferDocument({
+export default function TransferDocument(props) {
+  // eslint-disable-next-line react/prop-types -- Both transfer forms use the existing shared props contract.
+  return documentEditorProfile(props.currentDocumentType)?.isPurchase ? (
+    <PurchaseTransfer {...props} />
+  ) : (
+    <SalesTransferDocument {...props} />
+  )
+}
+
+function SalesTransferDocument({
   currentDocumentType,
   sourceDoc,
   setOpen,

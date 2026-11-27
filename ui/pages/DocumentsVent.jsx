@@ -420,6 +420,7 @@ export default function DocumentsVent({ documentTypes = DOCUMENT_TYPES }) {
             sourceDoc={selectedDocument}
             setOpen={setTransferOpen}
             onTransferred={handleRefresh}
+            onSourceUpdated={() => setReloadKey((value) => value + 1)}
             navigateOnSuccess={false}
           />
         )}

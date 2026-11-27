@@ -16,7 +16,7 @@ import { dateFormat } from '../utils/date'
 import DocumentArticleStock from '../components/DocumentArticleStock'
 import { documentTypeParams } from '../utils/documentTypeParams'
 import { documentEditorProfile } from '../utils/documentEditor'
-import { getAllowedTargets } from '../constants/transform'
+import { canRequestTransfer } from '../constants/transform'
 
 const { Text } = Typography
 
@@ -42,7 +42,7 @@ export default function CreateDocument() {
   const documentType = searchParams.get('documentType')
   const profile = documentEditorProfile(documentType)
   const isPurchase = !!profile?.isPurchase
-  const canTransform = getAllowedTargets(documentType).length > 0
+  const canTransform = canRequestTransfer(documentType)
 
   const [document, setDocument] = useState(null)
   const [lineItems, setLineItems] = useState([])

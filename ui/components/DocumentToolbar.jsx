@@ -28,7 +28,7 @@ import { ALL_DOCUMENT_TYPES as DOCUMENT_TYPES } from '../constants/documentTypes
 import DocumentInfoModal from './DocumentInfoModal'
 import DocumentHistory from './DocumentHistory'
 import { documentEditorProfile } from '../utils/documentEditor'
-import { getAllowedTargets } from '../constants/transform'
+import { canRequestTransfer } from '../constants/transform'
 
 const menuItems = [
   { key: 'info-libre', label: 'Info libre' },
@@ -156,7 +156,7 @@ export default function DocumentToolbar({
   const [documentInfoModalOpen, setDocumentInfoModalOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const isPurchase = !!documentEditorProfile(documentType)?.isPurchase
-  const canTransform = getAllowedTargets(documentType).length > 0
+  const canTransform = canRequestTransfer(documentType)
   const availableMenuItems = menuItems.filter(
     (item) => !isPurchase || !['solvabilite', 'historique'].includes(item.key)
   )
@@ -272,12 +272,15 @@ export default function DocumentToolbar({
         width={400}
         height={450}
       >
-        <TransferDocument
-          currentDocumentType={documentType}
-          sourceDoc={document}
-          setOpen={setTransferOpen}
-          onTransferred={handleTransferred}
-        />
+        {transferOpen && (
+          <TransferDocument
+            currentDocumentType={documentType}
+            sourceDoc={document}
+            setOpen={setTransferOpen}
+            onTransferred={handleTransferred}
+            onSourceUpdated={onRefresh}
+          />
+        )}
       </DesktopWindow>
 
       <DocumentHistory

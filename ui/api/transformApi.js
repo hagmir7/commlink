@@ -23,12 +23,62 @@ export const getNextPiece = async (documentType, souche) => {
 // ---------------------------------------------------------------------------
 
 // Transforme le document entier : la source est consommée (sauf reliquat).
-export const transformDocument = (sourceType, piece, target, payload) =>
-  api.post(`documents/${sourceType}/${piece}/transform`, payload, { params: { target } })
+export const transformDocument = (sourceType, piece, target, payload, signal) =>
+  api.post(
+    `documents/${encodeURIComponent(sourceType)}/${encodeURIComponent(piece)}/transform`,
+    payload,
+    { params: { target }, signal }
+  )
 
 // Transforme uniquement les lignes choisies : la source reste.
-export const transformLines = (sourceType, piece, body) =>
-  api.post(`documents/${sourceType}/${piece}/transform/lines`, body)
+export const transformLines = (sourceType, piece, body, signal) =>
+  api.post(
+    `documents/${encodeURIComponent(sourceType)}/${encodeURIComponent(piece)}/transform/lines`,
+    body,
+    { signal }
+  )
+
+// Purchases take destination settings in the query for selected-line transfers.
+export const transformPurchaseLines = (sourceType, piece, body, parameters, signal) =>
+  api.post(
+    `documents/${encodeURIComponent(sourceType)}/${encodeURIComponent(piece)}/transform/lines`,
+    body,
+    { params: parameters, signal }
+  )
+
+export const getTransferTargets = (sourceType, piece, signal) =>
+  api
+    .get(
+      `documents/${encodeURIComponent(sourceType)}/${encodeURIComponent(piece)}/transform/targets`,
+      { signal }
+    )
+    .then(({ data }) => data)
+
+export const acceptPurchasePreparation = (piece, signal) =>
+  api.patch(
+    `documents/DocumentTypeAchatCommande/${encodeURIComponent(piece)}`,
+    {
+      statut: 'DocumentStatutTypeAPrepare'
+    },
+    { signal }
+  )
+
+export const transformIntoExisting = (
+  sourceType,
+  piece,
+  target,
+  destinationType,
+  destinationPiece,
+  signal
+) =>
+  api.post(
+    `documents/${encodeURIComponent(sourceType)}/${encodeURIComponent(piece)}/transform/existing`,
+    undefined,
+    {
+      params: { target, destinationType, destinationPiece },
+      signal
+    }
+  )
 
 // Normalise la réponse du backend (Ok / Fail de TransformServices).
 //   piece          : numéro du document créé (clé "piece", ou "resultat" selon le contrôleur)

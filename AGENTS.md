@@ -120,9 +120,34 @@ when the task explicitly calls for publishing a release.
   API options. Run `node --test tests/purchaseStatuses.test.cjs` after status changes.
   Preserve stored status codes rather than
   replacing them with sales defaults, and never add `CL` to supplier accounts.
-  Sales-only transformation, integration, history, solvability and footer actions
+  Sales-only integration, history, solvability and footer actions
   must not be submitted for purchases without their backend contracts. Run
   `node --test tests/documentEditor.test.cjs` for editor request regressions.
+- Purchase transfers use `PurchaseTransfer.jsx` and load targets from the selected
+  document's `/transform/targets` API. Use its target codes, document types and labels;
+  `PURCHASE_TRANSFER_RULES` in `ui/constants/transform.js` defines the source matrix:
+  demande → `PrepaCommandeAchat`; préparation → `CommandeAchat`/`LivraisonAchat`;
+  commande → `LivraisonAchat`. Other listed purchase targets remain disabled, and
+  comptabilisée/archive have no targets. Intersect these rules with API capabilities
+  in both target selection and submission guards. The
+  target parser honors `supported=false` and displays `unavailableReason`.
+  `executionMode=Unavailable` targets also stay disabled. Honor `supportsSelectedLines`
+  and `supportsExistingDestination` in both the form and submit guards. These flags
+  describe separate operations; selected-lines-to-existing has no supplied contract.
+  Unsupported entries must not prevent supported choices from loading. `documentTypeCode` is the
+  Objets Métiers enum code, distinct from SQL `doType`; navigation uses `documentType`.
+  The Sage-style target outline keeps unavailable operations disabled. Destination `statut`/ISO
+  `date` are optional: put them in JSON for whole transfers, in the query for selected
+  lines; omission/null preserves Sage defaults. Never send `souche`, `status`, or an
+  `options` object. Surface response warnings, including post-transfer status failures.
+  Accepting
+  a preparation is an explicit action, never an automatic step. Selected line positions
+  are distinct, positive, 1-based Sage positions (not database IDs). Existing-destination
+  transfers follow the API flag and destination type (legacy responses without flags
+  retain only preparation → confirmed order). Sage validates
+  the company, supplier and eligibility. A complete transfer may remove the source:
+  navigate to the returned piece without refetching it. Cancel stale work on close,
+  source or company changes. Run `node --test tests/purchaseTransfer.test.cjs`.
 - A document's `piece` and its document type jointly identify document operations.
   Preserve route/query context when navigating, transforming, or refreshing.
 - `useLineItems` assigns server rows position-based keys and temporary keys to
