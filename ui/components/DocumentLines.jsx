@@ -253,7 +253,7 @@ const buildUpdatePayload = (values, articleRef, position) => ({
   chant: values.chant,
   description: values.description ? values.description : '',
   episseur: Number(values.episseur) || 0,
-  remiseValeur: Number(values.remise) || undefined,
+  remiseValeur: Number.isFinite(Number(values.remise)) ? Number(values.remise) : undefined,
   remiseType: values.remiseType ?? undefined,
   couleur: values.couleur,
   nom: values.nom ? values.nom : '',
